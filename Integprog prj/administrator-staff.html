@@ -13,19 +13,27 @@
           <div class="logo">BookNest</div>
           <button class="theme-toggle" type="button" aria-label="Toggle theme">☼</button>
         </div>
-        <nav class="nav" aria-label="Administrator navigation">
+        <nav class="nav" aria-label="Administrator dashboard">
           <a href="administrator.html">Dashboard overview</a>
-          <a href="administrator-rules.html">Library rules</a>
-          <a href="administrator-staff.html" class="active">Create staff account</a>
-          <a href="administrator-users.html">User accounts and roles</a>
         </nav>
-        <nav class="nav" aria-label="Librarian operations">
-          <a href="librarian.html">Librarian dashboard</a>
-          <a href="librarian-catalog.html">Catalog management</a>
-          <a href="librarian-reservations.html">Reservation requests</a>
-          <a href="librarian-loans.html">Active loans and returns</a>
-          <a href="librarian-borrowers.html">Borrower accounts</a>
-        </nav>
+        <details class="nav-dropdown" open>
+          <summary>Administrator tools</summary>
+          <nav class="nav" aria-label="Administrator tools">
+            <a href="administrator-rules.html">Library rules</a>
+            <a href="administrator-staff.html" class="active">Create staff account</a>
+            <a href="administrator-users.html">User accounts and roles</a>
+          </nav>
+        </details>
+        <details class="nav-dropdown">
+          <summary>Librarian tools</summary>
+          <nav class="nav" aria-label="Librarian operations">
+            <a href="librarian.html">Librarian dashboard</a>
+            <a href="librarian-catalog.html">Catalog management</a>
+            <a href="librarian-reservations.html">Reservation requests</a>
+            <a href="librarian-loans.html">Active loans and returns</a>
+            <a href="librarian-borrowers.html">Borrower accounts</a>
+          </nav>
+        </details>
         <nav class="nav nav-small" aria-label="Utility links">
           <a href="login.html" data-logout>Logout</a>
         </nav>

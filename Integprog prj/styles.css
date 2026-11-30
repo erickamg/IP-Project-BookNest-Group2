@@ -191,6 +191,62 @@ button:disabled {
   border-top: 1px solid var(--border);
 }
 
+.nav-dropdown {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.nav-dropdown summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 12px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.nav-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-dropdown summary::after {
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 0.2s ease, margin 0.2s ease;
+}
+
+.nav-dropdown[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.nav-dropdown summary:hover,
+.nav-dropdown summary:focus-visible {
+  background: rgba(29, 29, 27, 0.045);
+  color: var(--text);
+}
+
+.nav-dropdown .nav {
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px 8px;
+}
+
+.nav-dropdown .nav a {
+  padding: 9px 10px;
+  font-size: 0.87rem;
+}
+
 .content {
   flex: 1;
   background: var(--panel);
