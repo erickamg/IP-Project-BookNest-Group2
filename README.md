@@ -1,0 +1,78 @@
+# BookNest
+
+BookNest is a PHP and MySQL library app for browsing books, managing loans and reservations, and administering library accounts.
+
+## Requirements
+
+- Windows with XAMPP (Apache and MySQL/MariaDB)
+- Git, if cloning the project
+- An internet connection for Google Books search and external book cover images
+
+## Quick setup with XAMPP
+
+### 1. Get the project
+
+The latest group version is on the `test` branch:
+
+```powershell
+git clone --branch test https://github.com/erickamg/IP-Project-BookNest-Group2.git
+```
+
+### 2. Copy the app into Apache
+
+Start **Apache** and **MySQL** in the XAMPP Control Panel. From the repository root, copy the contents of `Integprog prj` into a `booknest` folder under your XAMPP `htdocs` directory. This PowerShell command also copies the hidden `.htaccess` file needed for the staff login URLs:
+
+```powershell
+$source = Join-Path (Get-Location) 'Integprog prj'
+$destination = 'C:\xampp\htdocs\booknest'
+New-Item -ItemType Directory -Path $destination -Force | Out-Null
+Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $destination -Recurse -Force
+```
+
+If XAMPP is installed somewhere else, replace `C:\xampp\htdocs` with its actual `htdocs` path (for example, `C:\xamp2\htdocs`).
+
+### 3. Create the database
+
+1. Open [http://localhost/phpmyadmin](http://localhost/phpmyadmin).
+2. Select **Import** and choose `booknest.sql` from `htdocs\booknest`.
+3. Run the import. It creates the `booknest` database, tables, demo administrator, and 28 sample books with three copies each.
+
+For an existing database, do **not** import `booknest.sql` over it. Back it up first, then apply only the migrations it needs:
+
+- An earlier database without roles: import `booknest-role-upgrade.sql`.
+- A role-aware database without profile-photo support: import `booknest-profile-upgrade.sql`.
+- A role-aware database without cover support: import `booknest-covers-upgrade.sql`.
+- After the covers upgrade, import `booknest-sample-books.sql` if the sample catalog is missing.
+
+These SQL files are in `Integprog prj`. If several upgrades are needed, run them in the order listed.
+
+### 4. Configure Google Books (optional)
+
+The app can run without a Google Books key, but the shared keyless quota may be exhausted. To configure a local key, run this in PowerShell:
+
+```powershell
+Set-Location 'C:\xampp\htdocs\booknest'
+Copy-Item google-books-config.example.js google-books-config.js
+notepad google-books-config.js
+```
+
+Add your restricted API key to `google-books-config.js`. Enable the **Books API** and restrict the key to your website referrers, such as `http://localhost/*` (and `http://127.0.0.1/*` if you use that address). The local config file is ignored by Git; **do not commit or share it**.
+
+### 5. Open BookNest
+
+Use the Apache URL, not a `file://` URL:
+
+- Members: [http://localhost/booknest/login.html](http://localhost/booknest/login.html)
+- Librarians: [http://localhost/booknest/librarianlogin](http://localhost/booknest/librarianlogin)
+- Administrators: [http://localhost/booknest/adminlogin](http://localhost/booknest/adminlogin)
+
+The demo administrator is `admin@test.test` / `admin123`. This public demo password is for local testing only; change it before hosting the app for real users. Create librarian accounts from the administrator's **Create staff account** page. Public sign-up creates borrower accounts only. Administrators can also use the librarian tools from the administrator sidebar.
+
+## Troubleshooting
+
+- **404 page:** Confirm Apache is running and that the app files are directly inside `htdocs\booknest`. The staff routes use `.htaccess`; make sure Apache allows overrides and has `mod_rewrite` enabled.
+- **Database connection error:** Confirm MySQL is running and the SQL import completed in the same XAMPP installation used by Apache. The default connection is `127.0.0.1`, database `booknest`, user `root`, blank password. Set `BOOKNEST_DB_HOST`, `BOOKNEST_DB_PORT`, `BOOKNEST_DB_NAME`, `BOOKNEST_DB_USER`, or `BOOKNEST_DB_PASSWORD` to override it.
+- **Google Books quota error:** Check that `google-books-config.js` exists beside the served app's `browse.html`, contains a key, and that the key's Google Cloud project has the Books API enabled and available quota.
+- **Covers do not load:** Sample covers come from Open Library and require an internet connection.
+
+GitHub stores the source code; it does not run the PHP app or provide its database. Each person running a local clone needs XAMPP and their own database setup. To avoid local setup for the group, deploy BookNest to a PHP host with a MySQL database and share the hosted URL.
