@@ -279,8 +279,8 @@ function validateBookInput(array $input): array
     }
     if ($coverUrl !== '' && (strlen($coverUrl) > 500
         || filter_var($coverUrl, FILTER_VALIDATE_URL) === false
-        || preg_match('~^https://(?:books\.google\.com|books\.googleusercontent\.com)/~i', $coverUrl) !== 1)) {
-        respond(['error' => 'Choose a valid Google Books cover image.'], 422);
+        || preg_match('~^https://(?:books\.google\.com|books\.googleusercontent\.com|covers\.openlibrary\.org)/~i', $coverUrl) !== 1)) {
+        respond(['error' => 'Choose a valid Google Books or Open Library cover image.'], 422);
     }
     if ($year === false || $year < 1000 || $year > (int) date('Y') + 1
         || $copies === false || $copies < 0 || $copies > 1000) {
