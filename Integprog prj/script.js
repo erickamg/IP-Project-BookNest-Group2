@@ -10,6 +10,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     librarian: 'librarian.html',
     administrator: 'administrator.html',
   };
+  const pageName = window.location.pathname.split('/').pop();
+  const adminLoginPage = pageName === 'adminlogin' || pageName === 'admin-login.html';
 
   const applyTheme = (theme) => {
     html.setAttribute('data-theme', theme);
@@ -45,19 +47,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.location.replace(roleHomes[role] || 'login.html');
   };
 
-  const loginPage = window.location.pathname.endsWith('/login.html');
+  const loginPage = adminLoginPage || pageName === 'login.html';
   if (loginPage) {
+    let initialLoginMessage = '';
     try {
       const data = await request('data');
-      goToRoleHome(data.role);
-      return;
+      if (!adminLoginPage || data.role === 'administrator') {
+        goToRoleHome(data.role);
+        return;
+      }
+      initialLoginMessage = 'This signed-in account does not have administrator access.';
     } catch (error) {
       if (error.status !== 401) {
-        const message = document.querySelector('#login-error');
-        if (message) {
-          message.textContent = error.message;
-          message.hidden = false;
-        }
+        initialLoginMessage = error.message;
       }
     }
 
@@ -72,6 +74,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const heading = document.querySelector('#login-heading');
     const intro = document.querySelector('#login-intro');
     const demoAccess = document.querySelector('#demo-access');
+    if (initialLoginMessage) {
+      errorMessage.textContent = initialLoginMessage;
+      errorMessage.hidden = false;
+    }
 
     toggleAuthMode?.addEventListener('click', () => {
       const showingSignup = signupForm.hidden;
@@ -101,7 +107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       submit.disabled = true;
       errorMessage.hidden = true;
       try {
-        const result = await request('login', {
+        const result = await request(adminLoginPage ? 'admin-login' : 'login', {
           method: 'POST',
           body: JSON.stringify({
             email: emailInput.value.trim(),
@@ -158,7 +164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       event.preventDefault();
       try {
         await request('logout', { method: 'POST', body: '{}' });
-        window.location.assign('login.html');
+        window.location.assign(pageName.startsWith('administrator') ? 'adminlogin' : 'login.html');
       } catch (error) {
         showPageError(error.message);
       }
@@ -199,7 +205,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     data = await request('data');
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
-      window.location.replace('login.html');
+      window.location.replace(pageName.startsWith('administrator') ? 'adminlogin' : 'login.html');
       return;
     }
     showPageError(error.message);
@@ -209,7 +215,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     googleBooksApiKey = data.googleBooksApiKey.trim();
   }
 
-  const pageName = window.location.pathname.split('/').pop();
   const borrowerPages = ['index.html', '', 'browse.html', 'my-books.html', 'history.html', 'profile.html', 'change-password.html'];
   const librarianPages = [
     'librarian.html',

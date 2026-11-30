@@ -14,7 +14,7 @@
 5. If updating a database that already has the role-aware schema, import `booknest-profile-upgrade.sql` once to add profile photo storage. Do not import this migration on a fresh install; its column is already in `booknest.sql`.
 6. If updating an existing role-aware database, import `booknest-covers-upgrade.sql` once. It adds book cover storage and removes the old seeded demo books and sample loans. Back up the database first. Do not import this migration on a fresh install.
 7. After the covers upgrade on an existing database, import `booknest-sample-books.sql` once to add the sample catalog. Do not import it on a fresh install.
-8. Open `http://localhost/booknest/login.html` and sign in as `admin@test.test` / `admin123`.
+8. Members can open `http://localhost/booknest/login.html`; administrators can use `http://localhost/booknest/adminlogin`. The demo administrator is `admin@test.test` / `admin123`.
 
 Public sign-up always creates a borrower account. Administrators create librarian and administrator accounts from their dashboard and can change roles or deactivate accounts. Borrowers can upload JPEG, PNG, or WebP profile pictures up to 5 MB; uploaded files are stored under `uploads/profile/`. The default library rules are 14 loan days, 5 active loans, 2 renewals, and ₱30 per overdue day.
 
