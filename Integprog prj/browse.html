@@ -52,7 +52,8 @@
                 <option value="2015">2015 or newer</option>
                 <option value="2010">2010 or newer</option>
               </select>
-              <input class="search-box" type="search" aria-label="Search books" placeholder="Search title, author, subject, or ISBN" />
+              <input class="search-box" id="book-search" type="search" maxlength="200" aria-label="Search books" placeholder="Search title, author, subject, or ISBN" />
+              <button class="btn primary" id="google-books-search" type="button">Search Google Books</button>
             </div>
 
             <div class="catalog-grid">
@@ -92,6 +93,12 @@
                 <button class="btn primary">Borrow</button>
               </article>
             </div>
+            <section class="google-books-section" id="google-books-section" hidden>
+              <h2 class="section-title">Google Books results</h2>
+              <p class="muted-copy">These are external listings, not part of BookNest’s borrowable catalog.</p>
+              <p class="form-notice" id="google-books-status" role="status" aria-live="polite" hidden></p>
+              <div class="catalog-grid" id="google-books-results"></div>
+            </section>
           </div>
         </div>
 
@@ -137,6 +144,7 @@
         </div>
       </main>
     </div>
+    <script src="google-books-config.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

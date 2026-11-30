@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS books (
   category VARCHAR(100) NOT NULL,
   subject VARCHAR(100) NOT NULL DEFAULT '',
   isbn VARCHAR(20) DEFAULT NULL,
+  cover_url VARCHAR(500) DEFAULT NULL,
   publication_year SMALLINT UNSIGNED NOT NULL,
   copies_total SMALLINT UNSIGNED NOT NULL,
   archived_at DATETIME DEFAULT NULL,
@@ -87,48 +88,3 @@ VALUES (
   'administrator'
 );
 UPDATE users SET role = 'administrator' WHERE email = 'admin@test.test';
-
-INSERT IGNORE INTO books (book_code, title, author, category, subject, publication_year, copies_total) VALUES
-  ('bk-01', 'The Creative Act', 'Rick Rubin', 'Creativity', 'Creativity', 2023, 5),
-  ('bk-02', 'Designing Your Life', 'Bill Burnett & Dave Evans', 'Design', 'Design', 2016, 4),
-  ('bk-03', 'Atomic Habits', 'James Clear', 'Personal Growth', 'Personal Growth', 2018, 6),
-  ('bk-04', 'The Design of Everyday Things', 'Don Norman', 'Design', 'Design', 2013, 5),
-  ('bk-05', 'Educated', 'Tara Westover', 'Memoir', 'Memoir', 2018, 3),
-  ('bk-06', 'Project Hail Mary', 'Andy Weir', 'Science Fiction', 'Science Fiction', 2021, 4),
-  ('bk-07', 'The Midnight Library', 'Matt Haig', 'Fiction', 'Fiction', 2020, 4),
-  ('bk-08', 'Thinking, Fast and Slow', 'Daniel Kahneman', 'Psychology', 'Psychology', 2011, 3);
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), 'demo-active-01'
-FROM users u JOIN books b ON b.book_code = 'bk-01'
-WHERE u.email = 'admin@test.test';
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), 'demo-active-02'
-FROM users u JOIN books b ON b.book_code = 'bk-02'
-WHERE u.email = 'admin@test.test';
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), 'demo-active-03'
-FROM users u JOIN books b ON b.book_code = 'bk-03'
-WHERE u.email = 'admin@test.test';
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, returned_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 48 DAY), DATE_SUB(CURDATE(), INTERVAL 34 DAY), DATE_SUB(CURDATE(), INTERVAL 34 DAY), 'demo-history-01'
-FROM users u JOIN books b ON b.book_code = 'bk-05'
-WHERE u.email = 'admin@test.test';
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, returned_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 82 DAY), DATE_SUB(CURDATE(), INTERVAL 68 DAY), DATE_SUB(CURDATE(), INTERVAL 68 DAY), 'demo-history-02'
-FROM users u JOIN books b ON b.book_code = 'bk-08'
-WHERE u.email = 'admin@test.test';
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, returned_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 120 DAY), DATE_SUB(CURDATE(), INTERVAL 106 DAY), DATE_SUB(CURDATE(), INTERVAL 102 DAY), 'demo-history-03'
-FROM users u JOIN books b ON b.book_code = 'bk-04'
-WHERE u.email = 'admin@test.test';
-
-INSERT IGNORE INTO loans (user_id, book_id, borrowed_on, due_on, returned_on, seed_key)
-SELECT u.id, b.id, DATE_SUB(CURDATE(), INTERVAL 155 DAY), DATE_SUB(CURDATE(), INTERVAL 141 DAY), DATE_SUB(CURDATE(), INTERVAL 138 DAY), 'demo-history-04'
-FROM users u JOIN books b ON b.book_code = 'bk-07'
-WHERE u.email = 'admin@test.test';

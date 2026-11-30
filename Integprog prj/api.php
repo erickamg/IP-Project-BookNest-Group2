@@ -24,10 +24,31 @@ function database(): PDO
         return $pdo;
     }
 
+    $host = getenv('BOOKNEST_DB_HOST') ?: '127.0.0.1';
+    $name = getenv('BOOKNEST_DB_NAME') ?: 'booknest';
+    $username = getenv('BOOKNEST_DB_USER') ?: 'root';
+    $password = getenv('BOOKNEST_DB_PASSWORD');
+    $password = $password === false ? '' : $password;
+    $port = getenv('BOOKNEST_DB_PORT');
+    if (!preg_match('/^[A-Za-z0-9._:-]+$/', $host) || !preg_match('/^[A-Za-z0-9_]+$/', $name)) {
+        throw new RuntimeException('Invalid BookNest database connection settings.');
+    }
+
+    $dsn = "mysql:host={$host};dbname={$name};charset=utf8mb4";
+    if ($port !== false && $port !== '') {
+        $validatedPort = filter_var($port, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 65535],
+        ]);
+        if ($validatedPort === false) {
+            throw new RuntimeException('Invalid BookNest database port.');
+        }
+        $dsn .= ';port=' . $validatedPort;
+    }
+
     $pdo = new PDO(
-        'mysql:host=127.0.0.1;dbname=booknest;charset=utf8mb4',
-        'root',
-        '',
+        $dsn,
+        $username,
+        $password,
         [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -98,7 +119,7 @@ function catalogRows(bool $includeArchived = false): array
 {
     $where = $includeArchived ? '' : 'WHERE b.archived_at IS NULL';
     $statement = database()->query(
-        "SELECT b.book_code, b.title, b.author, b.category, b.subject, b.isbn,
+        "SELECT b.book_code, b.title, b.author, b.category, b.subject, b.isbn, b.cover_url,
             b.publication_year, b.copies_total, b.archived_at,
             b.copies_total - COUNT(active.id) AS copies_available
          FROM books b
@@ -115,6 +136,7 @@ function catalogRows(bool $includeArchived = false): array
             'category' => $book['category'],
             'subject' => $book['subject'],
             'isbn' => $book['isbn'] ?? '',
+            'coverUrl' => $book['cover_url'] ?? '',
             'year' => (int) $book['publication_year'],
             'available' => (int) $book['copies_available'],
             'total' => (int) $book['copies_total'],
@@ -193,6 +215,7 @@ function getLibraryData(array $user): array
             'photoUrl' => $profile['profile_photo_path'] ?? '',
         ],
         'role' => $profile['role'],
+        'googleBooksApiKey' => getenv('BOOKNEST_GOOGLE_BOOKS_API_KEY') ?: '',
         'books' => catalogRows(),
         'borrowed' => $borrowed,
         'history' => $history,
@@ -243,6 +266,7 @@ function validateBookInput(array $input): array
     $subject = trim((string) ($input['subject'] ?? ''));
     $category = trim((string) ($input['category'] ?? $subject));
     $isbn = trim((string) ($input['isbn'] ?? ''));
+    $coverUrl = trim((string) ($input['coverUrl'] ?? ''));
     $year = filter_var($input['year'] ?? null, FILTER_VALIDATE_INT);
     $copies = filter_var($input['total'] ?? null, FILTER_VALIDATE_INT);
     if ($title === '' || $author === '' || $subject === '' || $category === ''
@@ -252,6 +276,11 @@ function validateBookInput(array $input): array
     }
     if ($isbn !== '' && (!preg_match('/^[0-9Xx-]{10,20}$/', $isbn) || mb_strlen($isbn) > 20)) {
         respond(['error' => 'Enter a valid ISBN (10–20 digits, X, or hyphens).'], 422);
+    }
+    if ($coverUrl !== '' && (strlen($coverUrl) > 500
+        || filter_var($coverUrl, FILTER_VALIDATE_URL) === false
+        || preg_match('~^https://(?:books\.google\.com|books\.googleusercontent\.com)/~i', $coverUrl) !== 1)) {
+        respond(['error' => 'Choose a valid Google Books cover image.'], 422);
     }
     if ($year === false || $year < 1000 || $year > (int) date('Y') + 1
         || $copies === false || $copies < 0 || $copies > 1000) {
@@ -263,6 +292,7 @@ function validateBookInput(array $input): array
         'subject' => $subject,
         'category' => $category,
         'isbn' => $isbn === '' ? null : $isbn,
+        'coverUrl' => $coverUrl === '' ? null : $coverUrl,
         'year' => $year,
         'total' => $copies,
     ];
@@ -682,12 +712,12 @@ try {
         $pdo = database();
         if ($method === 'POST') {
             $statement = $pdo->prepare(
-                'INSERT INTO books (book_code, title, author, category, subject, isbn, publication_year, copies_total)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO books (book_code, title, author, category, subject, isbn, cover_url, publication_year, copies_total)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $statement->execute([
                 createBookCode(), $input['title'], $input['author'], $input['category'],
-                $input['subject'], $input['isbn'], $input['year'], $input['total'],
+                $input['subject'], $input['isbn'], $input['coverUrl'], $input['year'], $input['total'],
             ]);
             respond(['ok' => true], 201);
         }
@@ -709,12 +739,12 @@ try {
             respond(['error' => 'Total copies cannot be lower than the number currently on loan.'], 409);
         }
         $statement = $pdo->prepare(
-            'UPDATE books SET title = ?, author = ?, category = ?, subject = ?, isbn = ?,
+            'UPDATE books SET title = ?, author = ?, category = ?, subject = ?, isbn = ?, cover_url = ?,
                 publication_year = ?, copies_total = ? WHERE book_code = ? AND archived_at IS NULL'
         );
         $statement->execute([
             $input['title'], $input['author'], $input['category'], $input['subject'],
-            $input['isbn'], $input['year'], $input['total'], $code,
+            $input['isbn'], $input['coverUrl'], $input['year'], $input['total'], $code,
         ]);
         $pdo->commit();
         respond(['ok' => true]);
