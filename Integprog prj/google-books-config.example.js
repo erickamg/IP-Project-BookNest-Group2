@@ -1,0 +1,1 @@
+window.BOOKNEST_GOOGLE_BOOKS_API_KEY = '';

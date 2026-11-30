@@ -1,0 +1,6 @@
+/google-books-config.js
+/.env
+/.env.*
+!/.env.example
+/uploads/profile/*
+!/uploads/profile/.htaccess
