@@ -9,7 +9,7 @@
 
 1. Copy the contents of the `Integprog prj` folder into `booknest` under Apache's document root (for this setup, `C:\xamp2\htdocs\booknest\`).
 2. Open `http://localhost/phpmyadmin`.
-3. For a fresh install, choose **Import**, select `booknest.sql`, and run it. It creates the database, role-aware tables, demo administrator, and eight sample catalog books with three copies each. It does not add sample loans.
+3. For a fresh install, choose **Import**, select `booknest.sql`, and run it. It creates the database, role-aware tables, demo administrator, and 28 sample catalog books with three copies each. It does not add sample loans.
 4. If updating the earlier BookNest database, import `booknest-role-upgrade.sql` once instead. It adds roles, reservations, ISBN/subject, renewal, and rules fields, promotes the demo account to administrator, and creates the requested defaults.
 5. If updating a database that already has the role-aware schema, import `booknest-profile-upgrade.sql` once to add profile photo storage. Do not import this migration on a fresh install; its column is already in `booknest.sql`.
 6. If updating an existing role-aware database, import `booknest-covers-upgrade.sql` once. It adds book cover storage and removes the old seeded demo books and sample loans. Back up the database first. Do not import this migration on a fresh install.
@@ -22,7 +22,7 @@ The PHP API defaults to MySQL at `127.0.0.1` with database `booknest` and XAMPP'
 
 Google Books is used on the borrower browse page for external book discovery and on the librarian catalog page to look up and prefill book details. Requests use the Google Books API directly from the browser. A key is optional, but Google's shared keyless quota can be exhausted. For local development, copy `google-books-config.example.js` to `google-books-config.js` and add a restricted key there. That local file is ignored by Git. For a hosted site, set `BOOKNEST_GOOGLE_BOOKS_API_KEY` in the hosting provider's environment settings instead. Restrict browser keys to the Books API and your site's HTTP referrers. External results are not borrowable until a librarian adds them to the BookNest catalog.
 
-When a librarian selects a Google Books result, its cover is saved with the local catalog record when available. Locally cataloged covers appear in browse, dashboard, and borrowing views. The eight sample catalog books start with three available copies each and no sample loans. Their sample covers use Open Library's ISBN cover service; additional covers can be added by selecting Google Books results in Catalog Management.
+When a librarian selects a Google Books result, its cover is saved with the local catalog record when available. Locally cataloged covers appear in browse, dashboard, and borrowing views. The 28 sample catalog books start with three available copies each and no sample loans. Their sample covers use Open Library's ISBN cover service; additional covers can be added by selecting Google Books results in Catalog Management.
 
 ## Sharing with a group
 
