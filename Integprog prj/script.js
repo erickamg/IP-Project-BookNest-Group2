@@ -12,6 +12,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
   const pageName = window.location.pathname.split('/').pop();
   const adminLoginPage = pageName === 'adminlogin' || pageName === 'admin-login.html';
+  const librarianLoginPage = pageName === 'librarianlogin' || pageName === 'librarian-login.html';
+  const requiredLoginRole = adminLoginPage ? 'administrator' : librarianLoginPage ? 'librarian' : null;
+  const loginDestination = pageName.startsWith('administrator')
+    ? 'adminlogin'
+    : pageName.startsWith('librarian') ? 'librarianlogin' : 'login.html';
 
   const applyTheme = (theme) => {
     html.setAttribute('data-theme', theme);
@@ -47,16 +52,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.location.replace(roleHomes[role] || 'login.html');
   };
 
-  const loginPage = adminLoginPage || pageName === 'login.html';
+  const loginPage = requiredLoginRole !== null || pageName === 'login.html';
   if (loginPage) {
     let initialLoginMessage = '';
     try {
       const data = await request('data');
-      if (!adminLoginPage || data.role === 'administrator') {
+      if (!requiredLoginRole || data.role === requiredLoginRole) {
         goToRoleHome(data.role);
         return;
       }
-      initialLoginMessage = 'This signed-in account does not have administrator access.';
+      initialLoginMessage = `This signed-in account does not have ${requiredLoginRole} access.`;
     } catch (error) {
       if (error.status !== 401) {
         initialLoginMessage = error.message;
@@ -107,7 +112,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       submit.disabled = true;
       errorMessage.hidden = true;
       try {
-        const result = await request(adminLoginPage ? 'admin-login' : 'login', {
+        const action = adminLoginPage ? 'admin-login' : librarianLoginPage ? 'librarian-login' : 'login';
+        const result = await request(action, {
           method: 'POST',
           body: JSON.stringify({
             email: emailInput.value.trim(),
@@ -164,7 +170,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       event.preventDefault();
       try {
         await request('logout', { method: 'POST', body: '{}' });
-        window.location.assign(pageName.startsWith('administrator') ? 'adminlogin' : 'login.html');
+        window.location.assign(loginDestination);
       } catch (error) {
         showPageError(error.message);
       }
@@ -205,7 +211,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     data = await request('data');
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
-      window.location.replace(pageName.startsWith('administrator') ? 'adminlogin' : 'login.html');
+      window.location.replace(loginDestination);
       return;
     }
     showPageError(error.message);

@@ -329,7 +329,7 @@ try {
         respond(['ok' => true, 'role' => 'borrower'], 201);
     }
 
-    if (in_array($action, ['login', 'admin-login'], true) && $method === 'POST') {
+    if (in_array($action, ['login', 'admin-login', 'librarian-login'], true) && $method === 'POST') {
         $input = payload();
         $email = strtolower(trim((string) ($input['email'] ?? '')));
         $password = (string) ($input['password'] ?? '');
@@ -347,6 +347,9 @@ try {
         }
         if ($action === 'admin-login' && $user['role'] !== 'administrator') {
             respond(['error' => 'This account does not have administrator access.'], 403);
+        }
+        if ($action === 'librarian-login' && $user['role'] !== 'librarian') {
+            respond(['error' => 'This account does not have librarian access.'], 403);
         }
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['id'];
