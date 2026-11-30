@@ -205,8 +205,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     showPageError(error.message);
     return;
   }
-  if (typeof data.googleBooksApiKey === 'string' && data.googleBooksApiKey) {
-    googleBooksApiKey = data.googleBooksApiKey;
+  if (!googleBooksApiKey && typeof data.googleBooksApiKey === 'string') {
+    googleBooksApiKey = data.googleBooksApiKey.trim();
   }
 
   const pageName = window.location.pathname.split('/').pop();
