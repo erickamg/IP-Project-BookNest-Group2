@@ -18,6 +18,8 @@
 
 Public sign-up always creates a borrower account. Administrators create librarian and administrator accounts from their dashboard and can change roles or deactivate accounts. Borrowers can upload JPEG, PNG, or WebP profile pictures up to 5 MB; uploaded files are stored under `uploads/profile/`. The default library rules are 14 loan days, 5 active loans, 2 renewals, and ₱30 per overdue day.
 
+Administrators can also access the librarian dashboard, catalog, reservations, loans, and borrower-management pages.
+
 The PHP API defaults to MySQL at `127.0.0.1` with database `booknest` and XAMPP's `root`/empty-password credentials. You can override these with `BOOKNEST_DB_HOST`, `BOOKNEST_DB_PORT`, `BOOKNEST_DB_NAME`, `BOOKNEST_DB_USER`, and `BOOKNEST_DB_PASSWORD` environment variables.
 
 Google Books is used on the borrower browse page for external book discovery and on the librarian catalog page to look up and prefill book details. Requests use the Google Books API directly from the browser. A key is optional, but Google's shared keyless quota can be exhausted. For local development, copy `google-books-config.example.js` to `google-books-config.js` in the same folder and add a restricted key there. That local key takes precedence over a server environment key, and the local file is ignored by Git. For a hosted site, set `BOOKNEST_GOOGLE_BOOKS_API_KEY` in the hosting provider's environment settings. Restrict browser keys to the Books API and your site's HTTP referrers. External results are not borrowable until a librarian adds them to the BookNest catalog.

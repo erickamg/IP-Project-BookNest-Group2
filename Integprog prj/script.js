@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const loginDestination = pageName.startsWith('administrator')
     ? 'adminlogin'
     : pageName.startsWith('librarian') ? 'librarianlogin' : 'login.html';
+  let logoutDestination = loginDestination;
 
   const applyTheme = (theme) => {
     html.setAttribute('data-theme', theme);
@@ -170,7 +171,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       event.preventDefault();
       try {
         await request('logout', { method: 'POST', body: '{}' });
-        window.location.assign(loginDestination);
+        window.location.assign(logoutDestination);
       } catch (error) {
         showPageError(error.message);
       }
@@ -217,6 +218,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     showPageError(error.message);
     return;
   }
+  logoutDestination = data.role === 'administrator'
+    ? 'adminlogin'
+    : data.role === 'librarian' ? 'librarianlogin' : 'login.html';
   if (!googleBooksApiKey && typeof data.googleBooksApiKey === 'string') {
     googleBooksApiKey = data.googleBooksApiKey.trim();
   }
@@ -235,6 +239,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     'administrator-staff.html',
     'administrator-users.html',
   ];
+  if (data.role === 'administrator' && librarianPages.includes(pageName)) {
+    const navigation = document.querySelector('.nav[aria-label="Librarian navigation"]');
+    if (navigation) {
+      const administratorLink = document.createElement('a');
+      administratorLink.href = 'administrator.html';
+      administratorLink.textContent = 'Administrator dashboard';
+      navigation.prepend(administratorLink);
+    }
+  }
   if ((borrowerPages.includes(pageName) && data.role !== 'borrower')
       || (librarianPages.includes(pageName) && !['librarian', 'administrator'].includes(data.role))
       || (administratorPages.includes(pageName) && data.role !== 'administrator')) {
