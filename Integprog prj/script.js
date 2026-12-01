@@ -961,6 +961,40 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    const sendRemindersButton = document.querySelector('#send-reminders');
+    const reminderStatus = document.querySelector('#reminder-status');
+    sendRemindersButton?.addEventListener('click', async () => {
+      sendRemindersButton.disabled = true;
+      const originalLabel = sendRemindersButton.textContent;
+      sendRemindersButton.textContent = 'Sending reminders...';
+      try {
+        const result = await request('send-reminders', {
+          method: 'POST',
+          body: '{}',
+        });
+        const sent = Number(result.sent) || 0;
+        const failed = Number(result.failed) || 0;
+        if (failed > 0) {
+          setNotice(
+            reminderStatus,
+            sent > 0
+              ? `Sent ${sent} email reminder${sent === 1 ? '' : 's'}; ${failed} failed.`
+              : `No email reminders were sent; ${failed} failed.`,
+            true
+          );
+        } else if (sent > 0) {
+          setNotice(reminderStatus, `Successfully sent ${sent} email reminder${sent === 1 ? '' : 's'}.`);
+        } else {
+          setNotice(reminderStatus, 'No reminders were sent. There are no active loans due within the next two days.');
+        }
+      } catch (error) {
+        setNotice(reminderStatus, error.message, true);
+      } finally {
+        sendRemindersButton.disabled = false;
+        sendRemindersButton.textContent = originalLabel;
+      }
+    });
+
     document.addEventListener('click', async (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -1202,7 +1236,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.querySelectorAll('.search-bar:not(.google-lookup)').forEach((bar) => {
     const input = bar.querySelector('.search-box');
-    const searchButton = bar.querySelector('.btn.primary');
     const catalogGrid = document.querySelector('.catalog-grid');
     if (!input || !catalogGrid) return;
     input.value = '';
@@ -1293,12 +1326,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         setNotice(googleStatus, 'Click Search Google Books to search external listings.');
       }
     });
-    if (searchButton && searchButton.id !== 'google-books-search') {
-      searchButton.addEventListener('click', filterBooks);
-    }
-    googleSearchButton?.addEventListener('click', () => {
+    bar.addEventListener('submit', (event) => {
+      event.preventDefault();
       filterBooks();
-      runGoogleBooksSearch(input.value);
+      if (hasGoogleBooksSearch) runGoogleBooksSearch(input.value);
     });
     bar.querySelectorAll('select').forEach((select) => select.addEventListener('change', filterBooks));
   });

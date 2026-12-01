@@ -35,7 +35,7 @@
               <button class="btn">Filter</button>
             </div>
 
-            <div class="search-bar">
+            <form class="search-bar" role="search">
               <select class="btn filter-select" id="category-filter" aria-label="Filter by category">
                 <option value="">All categories</option>
                 <option>Creativity</option>
@@ -53,8 +53,8 @@
                 <option value="2010">2010 or newer</option>
               </select>
               <input class="search-box" id="book-search" type="search" maxlength="200" aria-label="Search books" placeholder="Search title, author, subject, or ISBN" />
-              <button class="btn primary" id="google-books-search" type="button">Search Google Books</button>
-            </div>
+              <button class="btn primary" id="google-books-search" type="submit">Search</button>
+            </form>
 
             <div class="catalog-grid">
               <article class="catalog-card">
