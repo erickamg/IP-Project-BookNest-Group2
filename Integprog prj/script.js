@@ -11,13 +11,59 @@ document.addEventListener('DOMContentLoaded', async () => {
   const applyTheme = (theme) => {
     html.setAttribute('data-theme', theme);
     localStorage.setItem('booknest-theme', theme);
-    if (themeToggle) themeToggle.textContent = theme === 'dark' ? '☀' : '☾';
+    if (themeToggle) {
+      themeToggle.textContent = theme === 'dark' ? '☀' : '☾';
+      themeToggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+      themeToggle.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#181816' : '#f7f7f5');
   };
 
   applyTheme(localStorage.getItem('booknest-theme') || 'light');
   themeToggle?.addEventListener('click', () => {
     applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
   });
+
+  const skipLink = document.createElement('a');
+  skipLink.className = 'skip-link';
+  skipLink.href = '#main-content';
+  skipLink.textContent = 'Skip to main content';
+  document.body.prepend(skipLink);
+
+  const main = document.querySelector('main');
+  if (main) main.id = 'main-content';
+
+  const liveRegion = document.createElement('p');
+  liveRegion.className = 'sr-only';
+  liveRegion.setAttribute('role', 'status');
+  liveRegion.setAttribute('aria-live', 'polite');
+  liveRegion.id = 'dynamic-status';
+  document.body.append(liveRegion);
+
+  document.querySelectorAll('.nav a.active').forEach((link) => {
+    link.setAttribute('aria-current', 'page');
+  });
+
+  const sidebar = document.querySelector('.sidebar');
+  const logoRow = document.querySelector('.logo-row');
+  if (sidebar && logoRow) {
+    const mobileToggle = document.createElement('button');
+    mobileToggle.type = 'button';
+    mobileToggle.className = 'mobile-nav-toggle';
+    mobileToggle.textContent = 'Menu';
+    mobileToggle.setAttribute('aria-expanded', 'false');
+    mobileToggle.setAttribute('aria-controls', 'primary-navigation');
+    logoRow.append(mobileToggle);
+
+    const primaryNav = document.querySelector('.sidebar .nav:not(.nav-small)');
+    if (primaryNav) primaryNav.id = 'primary-navigation';
+    mobileToggle.addEventListener('click', () => {
+      const isOpen = sidebar.classList.toggle('nav-open');
+      mobileToggle.setAttribute('aria-expanded', String(isOpen));
+      mobileToggle.textContent = isOpen ? 'Close' : 'Menu';
+    });
+  }
 
   const request = async (action, options = {}) => {
     const headers = { ...(options.headers || {}) };
@@ -69,12 +115,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const heading = document.querySelector('#login-heading');
     const intro = document.querySelector('#login-intro');
     const demoAccess = document.querySelector('#demo-access');
+    toggleAuthMode?.setAttribute('aria-expanded', 'false');
+    toggleAuthMode?.setAttribute('aria-controls', 'login-form signup-form');
 
     toggleAuthMode?.addEventListener('click', () => {
       const showingSignup = signupForm.hidden;
       signupForm.hidden = !showingSignup;
       form.hidden = showingSignup;
       demoAccess.hidden = showingSignup;
+      toggleAuthMode.setAttribute('aria-expanded', String(showingSignup));
+      heading.setAttribute('tabindex', '-1');
       heading.textContent = showingSignup ? 'Create your account' : 'Welcome to BookNest';
       intro.textContent = showingSignup
         ? 'Create an account to start borrowing books.'
@@ -83,13 +133,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       toggleAuthMode.textContent = showingSignup ? 'Sign in' : 'Create an account';
       errorMessage.hidden = true;
       signupError.hidden = true;
+      heading.focus();
     });
 
     document.querySelector('#use-demo')?.addEventListener('click', () => {
       emailInput.value = 'admin@test.test';
       passwordInput.value = 'admin123';
       errorMessage.hidden = true;
-      emailInput.focus();
+      passwordInput.focus();
+      const liveRegion = document.querySelector('#dynamic-status');
+      if (liveRegion) liveRegion.textContent = 'Demo account credentials filled.';
     });
 
     form?.addEventListener('submit', async (event) => {
@@ -189,6 +242,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     element.textContent = message;
     element.classList.toggle('notice-error', isError);
     element.hidden = false;
+    const liveRegion = document.querySelector('#dynamic-status');
+    if (liveRegion) liveRegion.textContent = message;
   }
 
   let data;
@@ -331,7 +386,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   const setStats = (overview) => {
     document.querySelectorAll('[data-stat]').forEach((element) => {
       const key = element.dataset.stat;
-      if (key in overview) element.textContent = overview[key];
+      if (!(key in overview)) return;
+      const target = Number(overview[key]) || 0;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) {
+        element.textContent = target;
+        return;
+      }
+      const box = element.closest('.stat-box');
+      if (box) box.dataset.inView = 'true';
+      let current = 0;
+      const duration = 420;
+      const startedAt = performance.now();
+      const animate = (now) => {
+        const progress = Math.min((now - startedAt) / duration, 1);
+        current = Math.round(target * (1 - Math.pow(1 - progress, 3)));
+        element.textContent = current;
+        if (progress < 1) requestAnimationFrame(animate);
+      };
+      requestAnimationFrame(animate);
     });
   };
 
@@ -950,6 +1023,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           && (!selectedYear || book.year >= selectedYear);
       });
       renderCatalog(catalogGrid, pageName === 'index.html' ? matches.slice(0, 4) : matches);
+      const liveRegion = document.querySelector('#dynamic-status');
+      if (liveRegion) liveRegion.textContent = `${matches.length} book${matches.length === 1 ? '' : 's'} found.`;
     };
     input.addEventListener('input', filterBooks);
     searchButton?.addEventListener('click', filterBooks);
