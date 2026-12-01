@@ -52,13 +52,32 @@ The app can run without a Google Books key, but the shared keyless quota may be 
 
 ```powershell
 Set-Location 'C:\xampp\htdocs\booknest'
-Copy-Item google-books-config.example.js google-books-config.js
 notepad google-books-config.js
 ```
 
-Add your restricted API key to `google-books-config.js`. Enable the **Books API** and restrict the key to your website referrers, such as `http://localhost/*` (and `http://127.0.0.1/*` if you use that address). The local config file is ignored by Git; **do not commit or share it**.
+Add this line with your restricted API key:
 
-### 5. Open BookNest
+```js
+window.BOOKNEST_GOOGLE_BOOKS_API_KEY = 'YOUR_RESTRICTED_API_KEY';
+```
+
+Enable the **Books API** and restrict the key to your website referrers, such as `http://localhost/*` (and `http://127.0.0.1/*` if you use that address). The local config file is ignored by Git; **do not commit or share it**.
+
+### 5. Configure email reminders (optional)
+
+Due-date reminders use the Brevo email API. In the app folder, copy the example configuration and edit it:
+
+```powershell
+Set-Location 'C:\xampp\htdocs\booknest'
+Copy-Item email-config.example.php email-config.php
+notepad email-config.php
+```
+
+Set `api_key` to your Brevo API key and `sender_email` to an address verified with Brevo. Keep `email-config.php` private; it is ignored by Git. For hosting, you can instead set `BOOKNEST_EMAIL_API_KEY`, `BOOKNEST_EMAIL_SENDER`, and optionally `BOOKNEST_EMAIL_SENDER_NAME` as environment variables. PHP cURL must be enabled.
+
+Librarians and administrators can use **Active loans and returns → Send due-date reminders**. It emails borrowers with active loans that are overdue or due within the next two days. The page reports how many messages were sent or failed. No email is sent when there are no eligible active loans.
+
+### 6. Open BookNest
 
 Use the Apache URL, not a `file://` URL:
 
@@ -68,13 +87,14 @@ Use the Apache URL, not a `file://` URL:
 
 The demo administrator is `admin@test.test` / `admin123`. This public demo password is for local testing only; change it before hosting the app for real users. Create librarian accounts from the administrator's **Create staff account** page. Public sign-up creates borrower accounts only. Administrators can also use the librarian tools from the administrator sidebar.
 
-On the borrower **Browse Books** page, Google Books search results are added to the BookNest catalog with one copy each. Borrowers can request those titles, and a librarian must approve each request before checkout. Existing catalog records are reused when their ISBN matches.
+On the borrower dashboard, search filters books already in the local catalog. On **Browse Books**, search also queries Google Books. Press **Enter** or click **Search** to submit a search. Google Books results are added to the BookNest catalog with one copy each; existing catalog records are reused when their ISBN matches. Borrowers can request those titles, and a librarian must approve each request before checkout.
 
 ## Troubleshooting
 
 - **404 page:** Confirm Apache is running and that the app files are directly inside `htdocs\booknest`. The staff routes use `.htaccess`; make sure Apache allows overrides and has `mod_rewrite` enabled.
 - **Database connection error:** Confirm MySQL is running and the SQL import completed in the same XAMPP installation used by Apache. The default connection is `127.0.0.1`, database `booknest`, user `root`, blank password. Set `BOOKNEST_DB_HOST`, `BOOKNEST_DB_PORT`, `BOOKNEST_DB_NAME`, `BOOKNEST_DB_USER`, or `BOOKNEST_DB_PASSWORD` to override it.
 - **Google Books quota error:** Check that `google-books-config.js` exists beside the served app's `browse.html`, contains a key, and that the key's Google Cloud project has the Books API enabled and available quota.
+- **Email reminder setup or delivery error:** Confirm `email-config.php` contains a Brevo API key and verified sender address, or that the email environment variables are set. Check the PHP error log for provider failures.
 - **Covers do not load:** Sample covers come from Open Library and require an internet connection.
 
 GitHub stores the source code; it does not run the PHP app or provide its database. Each person running a local clone needs XAMPP and their own database setup. To avoid local setup for the group, deploy BookNest to a PHP host with a MySQL database and share the hosted URL.
