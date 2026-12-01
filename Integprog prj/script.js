@@ -79,7 +79,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const switchPrompt = document.querySelector('#login-switch-prompt');
     const heading = document.querySelector('#login-heading');
     const intro = document.querySelector('#login-intro');
-    const demoAccess = document.querySelector('#demo-access');
     if (initialLoginMessage) {
       errorMessage.textContent = initialLoginMessage;
       errorMessage.hidden = false;
@@ -89,7 +88,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const showingSignup = signupForm.hidden;
       signupForm.hidden = !showingSignup;
       form.hidden = showingSignup;
-      demoAccess.hidden = showingSignup;
       heading.textContent = showingSignup ? 'Create your account' : 'Welcome to BookNest';
       intro.textContent = showingSignup
         ? 'Create an account to start borrowing books.'
@@ -98,13 +96,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       toggleAuthMode.textContent = showingSignup ? 'Sign in' : 'Create an account';
       errorMessage.hidden = true;
       signupError.hidden = true;
-    });
-
-    document.querySelector('#use-demo')?.addEventListener('click', () => {
-      emailInput.value = 'admin@test.test';
-      passwordInput.value = 'admin123';
-      errorMessage.hidden = true;
-      emailInput.focus();
     });
 
     form?.addEventListener('submit', async (event) => {
@@ -310,6 +301,30 @@ document.addEventListener('DOMContentLoaded', async () => {
       || identifiers.find((identifier) => identifier.type === 'ISBN_10');
     return preferred?.identifier || '';
   };
+  const googleBookCatalogDetails = (item) => {
+    const info = googleBookInfo(item);
+    const category = String(Array.isArray(info.categories) && info.categories.length
+      ? info.categories[0]
+      : 'Uncategorized').slice(0, 100);
+    const yearMatch = /^\d{4}/.exec(info.publishedDate || '');
+    const publishedYear = yearMatch ? Number(yearMatch[0]) : 0;
+    const title = String(info.title || 'Untitled').trim().slice(0, 200) || 'Untitled';
+    const author = String(Array.isArray(info.authors) && info.authors.length
+      ? info.authors.join(', ')
+      : 'Author not listed').trim().slice(0, 200) || 'Author not listed';
+    return {
+      volumeId: item.id,
+      title,
+      author,
+      subject: category,
+      category,
+      isbn: String(googleBookIsbn(info)).slice(0, 20),
+      coverUrl: safeGoogleBooksUrl(info.imageLinks?.thumbnail),
+      year: publishedYear >= 1000 && publishedYear <= new Date().getFullYear() + 1
+        ? publishedYear
+        : new Date().getFullYear(),
+    };
+  };
 
   const bookInfoMarkup = (book) => {
     const coverUrl = safeGoogleBooksUrl(book.coverUrl);
@@ -349,7 +364,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   };
 
-  const renderGoogleBooks = (grid, items, selectable = false) => {
+  const normalizeIsbn = (value) => String(value || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+  const isbn10To13 = (isbn10) => {
+    if (!/^\d{9}[\dX]$/.test(isbn10)) return '';
+    const base = `978${isbn10.slice(0, 9)}`;
+    const sum = [...base].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+    return `${base}${(10 - (sum % 10)) % 10}`;
+  };
+  const normalizeText = (value) => String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+  // Finds the BookNest catalog book that matches a Google Books result (by ISBN, or by title and author).
+  const findCatalogMatch = (info, books) => {
+    const identifiers = Array.isArray(info.industryIdentifiers) ? info.industryIdentifiers : [];
+    const isbns = new Set();
+    identifiers.forEach((identifier) => {
+      const isbn = normalizeIsbn(identifier.identifier);
+      if (isbn.length === 13) isbns.add(isbn);
+      if (isbn.length === 10) {
+        isbns.add(isbn);
+        const converted = isbn10To13(isbn);
+        if (converted) isbns.add(converted);
+      }
+    });
+    const byIsbn = books.find((book) => book.isbn && isbns.has(normalizeIsbn(book.isbn)));
+    if (byIsbn) return byIsbn;
+
+    const titles = [info.title, `${info.title || ''} ${info.subtitle || ''}`].map(normalizeText).filter(Boolean);
+    const authors = normalizeText((info.authors || []).join(' '));
+    if (!titles.length || !authors) return null;
+    return books.find((book) => {
+      const lastName = normalizeText(book.author).split(' ').pop();
+      return titles.includes(normalizeText(book.title)) && lastName && authors.includes(lastName);
+    }) || null;
+  };
+
+  const renderGoogleBooks = (grid, items, selectable = false, catalogBooks = [], googleMatches = {}) => {
     if (!grid) return;
     grid.replaceChildren();
     items.forEach((item, index) => {
@@ -364,6 +418,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       const year = /^\d{4}/.exec(info.publishedDate || '')?.[0] || 'Not listed';
       const coverUrl = safeGoogleBooksUrl(info.imageLinks?.thumbnail);
       const infoUrl = safeGoogleBooksUrl(info.infoLink);
+      const importedBook = catalogBooks.find((book) => book.id === googleMatches[item.id]);
+      const match = selectable ? null : importedBook || findCatalogMatch(info, catalogBooks);
+      const viewLink = infoUrl
+        ? `<a class="btn" href="${escapeHtml(infoUrl)}" target="_blank" rel="noopener noreferrer">View on Google Books</a>`
+        : '';
+      let actionMarkup;
+      if (selectable) {
+        actionMarkup = `<button class="btn primary" type="button" data-google-book-select="${index}">Use these details</button>`;
+      } else if (match) {
+        const alreadyBorrowed = data.borrowed.some((loan) => loan.bookId === match.id);
+        const activeRequest = data.reservations.find((reservation) => reservation.book_code === match.id);
+        const disabled = alreadyBorrowed || Boolean(activeRequest);
+        const buttonText = alreadyBorrowed ? 'On loan' : activeRequest ? `Request ${activeRequest.status}` : 'Request book';
+        actionMarkup = `
+        <div class="meta-row"><span>BookNest catalog</span><span class="label">${match.available} / ${match.total} available</span></div>
+        <button class="btn primary" type="button" data-request="${escapeHtml(match.id)}" ${disabled ? 'disabled' : ''}>${buttonText}</button>`;
+      } else {
+        actionMarkup = `
+        <div class="meta-row"><span>BookNest catalog</span><span class="label">Not in library</span></div>
+        ${viewLink}`;
+      }
       const card = document.createElement('article');
       card.className = 'catalog-card google-book-card';
       card.innerHTML = `
@@ -375,11 +450,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="meta-row"><span>Category</span><span class="label">${escapeHtml(category)}</span></div>
         <div class="meta-row"><span>Published</span><span class="label">${escapeHtml(year)}</span></div>
         <div class="meta-row"><span>ISBN</span><span class="label">${escapeHtml(googleBookIsbn(info) || 'Not listed')}</span></div>
-        ${selectable
-          ? `<button class="btn primary" type="button" data-google-book-select="${index}">Use these details</button>`
-          : infoUrl
-            ? `<a class="btn" href="${escapeHtml(infoUrl)}" target="_blank" rel="noopener noreferrer">View on Google Books</a>`
-            : ''}`;
+        ${actionMarkup}`;
       grid.append(card);
     });
   };
@@ -1181,17 +1252,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         const items = await searchGoogleBooks(query, googleSearchController.signal);
         if (sequence !== googleSearchSequence) return;
-        renderGoogleBooks(googleResults, items);
+        const catalog = items.length
+          ? await request('catalog-import-google', {
+            method: 'POST',
+            body: JSON.stringify({ books: items.map(googleBookCatalogDetails) }),
+            signal: googleSearchController.signal,
+          })
+          : { books: data.books, matches: {} };
+        if (sequence !== googleSearchSequence) return;
+        data.books = catalog.books;
+        filterBooks();
+        renderGoogleBooks(googleResults, items, false, data.books, catalog.matches);
         setNotice(
           googleStatus,
           items.length
-            ? `${items.length} Google Books result${items.length === 1 ? '' : 's'}. These are not available for borrowing.`
+            ? 'Google Books results are now in the BookNest catalog. New titles start with one copy; a librarian must approve each request.'
             : 'No Google Books results found.'
         );
       } catch (error) {
         if (error.name === 'AbortError' || sequence !== googleSearchSequence) return;
         googleResults.replaceChildren();
-        setNotice(googleStatus, `Google Books search failed: ${error.message}`, true);
+        setNotice(googleStatus, `Google Books search or catalog import failed: ${error.message}`, true);
       } finally {
         if (googleSearchButton) googleSearchButton.disabled = false;
       }

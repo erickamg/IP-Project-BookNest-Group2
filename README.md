@@ -68,6 +68,8 @@ Use the Apache URL, not a `file://` URL:
 
 The demo administrator is `admin@test.test` / `admin123`. This public demo password is for local testing only; change it before hosting the app for real users. Create librarian accounts from the administrator's **Create staff account** page. Public sign-up creates borrower accounts only. Administrators can also use the librarian tools from the administrator sidebar.
 
+On the borrower **Browse Books** page, Google Books search results are added to the BookNest catalog with one copy each. Borrowers can request those titles, and a librarian must approve each request before checkout. Existing catalog records are reused when their ISBN matches.
+
 ## Troubleshooting
 
 - **404 page:** Confirm Apache is running and that the app files are directly inside `htdocs\booknest`. The staff routes use `.htaccess`; make sure Apache allows overrides and has `mod_rewrite` enabled.
