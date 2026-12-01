@@ -35,7 +35,7 @@
               <button class="btn">Filter</button>
             </div>
 
-            <div class="search-bar">
+            <form class="search-bar" role="search">
               <select class="btn filter-select" id="category-filter" aria-label="Filter by category">
                 <option value="">All categories</option>
                 <option>Creativity</option>
@@ -52,8 +52,9 @@
                 <option value="2015">2015 or newer</option>
                 <option value="2010">2010 or newer</option>
               </select>
-              <input class="search-box" type="search" aria-label="Search books" placeholder="Search title, author, subject, or ISBN" />
-            </div>
+              <input class="search-box" id="book-search" type="search" maxlength="200" aria-label="Search books" placeholder="Search title, author, subject, or ISBN" />
+              <button class="btn primary" id="google-books-search" type="submit">Search</button>
+            </form>
 
             <div class="catalog-grid">
               <article class="catalog-card">
@@ -92,6 +93,12 @@
                 <button class="btn primary">Borrow</button>
               </article>
             </div>
+            <section class="google-books-section" id="google-books-section" hidden>
+              <h2 class="section-title">Google Books results</h2>
+              <p class="muted-copy">Search results are added to the BookNest catalog with one copy each. Request a title here; a librarian must approve the request before checkout.</p>
+              <p class="form-notice" id="google-books-status" role="status" aria-live="polite" hidden></p>
+              <div class="catalog-grid" id="google-books-results"></div>
+            </section>
           </div>
         </div>
 
@@ -137,6 +144,7 @@
         </div>
       </main>
     </div>
+    <script src="google-books-config.js"></script>
     <script src="script.js"></script>
   </body>
 </html>
