@@ -298,6 +298,189 @@ function validateBookInput(array $input): array
     ];
 }
 
+function validateGoogleBookInput(mixed $input): array
+{
+    if (!is_array($input)) {
+        respond(['error' => 'A Google Books result is invalid.'], 422);
+    }
+    $volumeId = $input['volumeId'] ?? null;
+    if (!is_string($volumeId) || $volumeId === '' || mb_strlen($volumeId) > 100
+        || preg_match('/[\x00-\x1F\x7F]/', $volumeId)) {
+        respond(['error' => 'A Google Books result has an invalid identifier.'], 422);
+    }
+
+    $book = validateBookInput([
+        'title' => $input['title'] ?? null,
+        'author' => $input['author'] ?? null,
+        'subject' => $input['subject'] ?? null,
+        'category' => $input['category'] ?? null,
+        'isbn' => $input['isbn'] ?? '',
+        'coverUrl' => $input['coverUrl'] ?? '',
+        'year' => $input['year'] ?? null,
+        'total' => 1,
+    ]);
+    return ['volumeId' => $volumeId] + $book;
+}
+
+function googleBookIsbnVariants(?string $isbn): array
+{
+    $normalized = strtoupper((string) preg_replace('/[^0-9X]/i', '', $isbn ?? ''));
+    if ($normalized === '') {
+        return [];
+    }
+
+    $variants = [$normalized];
+    if (preg_match('/^\d{9}[\dX]$/', $normalized)) {
+        $base = '978' . substr($normalized, 0, 9);
+        $sum = 0;
+        for ($index = 0; $index < 12; $index++) {
+            $sum += (int) $base[$index] * ($index % 2 === 0 ? 1 : 3);
+        }
+        $variants[] = $base . ((10 - ($sum % 10)) % 10);
+    } elseif (preg_match('/^978\d{10}$/', $normalized)) {
+        $base = substr($normalized, 3, 9);
+        $sum = 0;
+        for ($index = 0; $index < 9; $index++) {
+            $sum += (int) $base[$index] * (10 - $index);
+        }
+        $check = (11 - ($sum % 11)) % 11;
+        $variants[] = $base . ($check === 10 ? 'X' : (string) $check);
+    }
+    return $variants;
+}
+
+// ---------- Email API (Brevo) ----------
+
+function emailConfig(): array
+{
+    $file = __DIR__ . '/email-config.php';
+    $config = is_file($file) ? (array) require $file : [];
+    return [
+        'apiKey' => (string) (getenv('BOOKNEST_EMAIL_API_KEY') ?: ($config['api_key'] ?? '')),
+        'senderEmail' => (string) (getenv('BOOKNEST_EMAIL_SENDER') ?: ($config['sender_email'] ?? '')),
+        'senderName' => (string) (getenv('BOOKNEST_EMAIL_SENDER_NAME') ?: ($config['sender_name'] ?? 'BookNest Library')),
+        'apiUrl' => (string) ($config['api_url'] ?? 'https://api.brevo.com/v3/smtp/email'),
+    ];
+}
+
+function emailConfigured(): bool
+{
+    $config = emailConfig();
+    return $config['apiKey'] !== '' && $config['senderEmail'] !== '' && function_exists('curl_init');
+}
+
+function htmlText(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+}
+
+function emailLayout(string $heading, string $message): string
+{
+    return '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#222">'
+        . '<h2 style="color:#1f3864;margin-bottom:4px">BookNest</h2>'
+        . '<h3 style="margin-top:0">' . htmlText($heading) . '</h3>'
+        . '<p>' . $message . '</p>'
+        . '<p style="color:#666;font-size:12px">This is an automated message from the BookNest library system.</p>'
+        . '</div>';
+}
+
+// Sends one email through the Brevo API. Never throws: returns false if anything goes wrong.
+function sendEmail(string $toEmail, string $toName, string $subject, string $html): bool
+{
+    if (!emailConfigured()) {
+        error_log('BookNest email skipped: the email API is not configured.');
+        return false;
+    }
+    $config = emailConfig();
+    $body = json_encode([
+        'sender' => ['name' => $config['senderName'], 'email' => $config['senderEmail']],
+        'to' => [['email' => $toEmail, 'name' => $toName]],
+        'subject' => $subject,
+        'htmlContent' => $html,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    $curl = curl_init($config['apiUrl']);
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $body,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_HTTPHEADER => [
+            'accept: application/json',
+            'content-type: application/json',
+            'api-key: ' . $config['apiKey'],
+        ],
+    ]);
+    $response = curl_exec($curl);
+    $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    $curlError = curl_error($curl);
+
+    if ($response === false || $status < 200 || $status >= 300) {
+        error_log('BookNest email failed (HTTP ' . $status . '): ' . ($curlError !== '' ? $curlError : (string) $response));
+        return false;
+    }
+    return true;
+}
+
+// Email to the borrower when a librarian approves or rejects a book request.
+function notifyReservationDecision(int $reservationId): bool
+{
+    try {
+        $query = database()->prepare(
+            'SELECT u.full_name, u.email, b.title, r.status
+             FROM reservations r
+             JOIN users u ON u.id = r.user_id
+             JOIN books b ON b.id = r.book_id
+             WHERE r.id = ?'
+        );
+        $query->execute([$reservationId]);
+        $row = $query->fetch();
+        if (!$row) {
+            return false;
+        }
+        $name = htmlText($row['full_name']);
+        $title = htmlText($row['title']);
+        if ($row['status'] === 'approved') {
+            $subject = 'Your BookNest request was approved';
+            $heading = 'Request approved';
+            $message = "Hello {$name}, your request for <strong>{$title}</strong> was approved. Please visit the library to borrow it.";
+        } else {
+            $subject = 'Your BookNest request was declined';
+            $heading = 'Request declined';
+            $message = "Hello {$name}, your request for <strong>{$title}</strong> was declined. You may contact the library for more information.";
+        }
+        return sendEmail($row['email'], $row['full_name'], $subject, emailLayout($heading, $message));
+    } catch (Throwable $error) {
+        error_log('BookNest reservation email error: ' . $error->getMessage());
+        return false;
+    }
+}
+
+// Email to the borrower when a book is checked out, with its due date.
+function notifyLoanIssued(int $userId, int $bookId, string $dueOn): bool
+{
+    try {
+        $query = database()->prepare(
+            'SELECT u.full_name, u.email, b.title
+             FROM users u JOIN books b ON b.id = ?
+             WHERE u.id = ?'
+        );
+        $query->execute([$bookId, $userId]);
+        $row = $query->fetch();
+        if (!$row) {
+            return false;
+        }
+        $name = htmlText($row['full_name']);
+        $title = htmlText($row['title']);
+        $due = htmlText((new DateTimeImmutable($dueOn))->format('F j, Y'));
+        $message = "Hello {$name}, you have borrowed <strong>{$title}</strong>. Please return it on or before <strong>{$due}</strong> to avoid overdue fines.";
+        return sendEmail($row['email'], $row['full_name'], 'Book borrowed: due ' . $due, emailLayout('Book borrowed', $message));
+    } catch (Throwable $error) {
+        error_log('BookNest loan email error: ' . $error->getMessage());
+        return false;
+    }
+}
+
 try {
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
@@ -368,6 +551,77 @@ try {
 
     if ($action === 'data' && $method === 'GET') {
         respond(getLibraryData(requireUser()));
+    }
+
+    if ($action === 'catalog-import-google' && $method === 'POST') {
+        requireRole(['borrower']);
+        $input = payload();
+        $googleBooks = $input['books'] ?? null;
+        if (!is_array($googleBooks) || count($googleBooks) < 1 || count($googleBooks) > 10) {
+            respond(['error' => 'Import between 1 and 10 Google Books results at a time.'], 422);
+        }
+        $googleBooks = array_map('validateGoogleBookInput', $googleBooks);
+
+        $pdo = database();
+        $pdo->beginTransaction();
+        $findByIsbn = $pdo->prepare(
+            "SELECT book_code FROM books
+             WHERE isbn IS NOT NULL
+               AND REPLACE(REPLACE(UPPER(isbn), '-', ''), ' ', '') = ?
+             LIMIT 1"
+        );
+        $findByCode = $pdo->prepare('SELECT book_code FROM books WHERE book_code = ?');
+        $insert = $pdo->prepare(
+            'INSERT INTO books (book_code, title, author, category, subject, isbn, cover_url, publication_year, copies_total)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)'
+        );
+        $matches = [];
+        foreach ($googleBooks as $book) {
+            $bookCode = null;
+            $isbnVariants = googleBookIsbnVariants($book['isbn']);
+            foreach ($isbnVariants as $isbnVariant) {
+                $findByIsbn->execute([$isbnVariant]);
+                $existingBookCode = $findByIsbn->fetchColumn();
+                if (is_string($existingBookCode)) {
+                    $bookCode = $existingBookCode;
+                    break;
+                }
+            }
+
+            if (!is_string($bookCode)) {
+                $generatedCode = 'bk-g' . substr(hash('sha256', $book['volumeId']), 0, 8);
+                $insert->execute([
+                    $generatedCode,
+                    $book['title'],
+                    $book['author'],
+                    $book['category'],
+                    $book['subject'],
+                    $book['isbn'],
+                    $book['coverUrl'],
+                    $book['year'],
+                ]);
+                foreach ($isbnVariants as $isbnVariant) {
+                    $findByIsbn->execute([$isbnVariant]);
+                    $existingBookCode = $findByIsbn->fetchColumn();
+                    if (is_string($existingBookCode)) {
+                        $bookCode = $existingBookCode;
+                        break;
+                    }
+                }
+                if (!is_string($bookCode)) {
+                    $findByCode->execute([$generatedCode]);
+                    $bookCode = $findByCode->fetchColumn();
+                }
+            }
+
+            if (!is_string($bookCode)) {
+                throw new RuntimeException('An imported Google Books result could not be found in the catalog.');
+            }
+            $matches[$book['volumeId']] = $bookCode;
+        }
+        $pdo->commit();
+        respond(['books' => catalogRows(), 'matches' => $matches]);
     }
 
     if ($action === 'profile' && $method === 'PUT') {
@@ -626,7 +880,8 @@ try {
         $update = $pdo->prepare('UPDATE reservations SET status = ?, decided_at = NOW(), decided_by = ? WHERE id = ?');
         $update->execute([$decision, $staff['id'], $reservationId]);
         $pdo->commit();
-        respond(['ok' => true]);
+        $emailSent = notifyReservationDecision((int) $reservationId);
+        respond(['ok' => true, 'emailSent' => $emailSent]);
     }
 
     if ($action === 'issue' && $method === 'POST') {
@@ -678,7 +933,8 @@ try {
         $update = $pdo->prepare('UPDATE reservations SET status = \'fulfilled\', decided_at = NOW() WHERE id = ?');
         $update->execute([$reservationId]);
         $pdo->commit();
-        respond(['ok' => true, 'dueOn' => $dueOn], 201);
+        $emailSent = notifyLoanIssued((int) $reservation['user_id'], (int) $reservation['book_id'], $dueOn);
+        respond(['ok' => true, 'dueOn' => $dueOn, 'emailSent' => $emailSent], 201);
     }
 
     if ($action === 'return' && $method === 'POST') {
@@ -873,6 +1129,50 @@ try {
         );
         $update->execute([$loanPeriod, $maxLoans, $renewals, number_format($fineRate, 2, '.', '')]);
         respond(['ok' => true]);
+    }
+
+    if ($action === 'send-reminders' && $method === 'POST') {
+        requireRole(['librarian', 'administrator']);
+        if (!emailConfigured()) {
+            respond(['error' => 'Email is not set up yet. Add your API key and sender email in email-config.php.'], 503);
+        }
+        $rules = libraryRules();
+        $loans = database()->query(
+            'SELECT l.due_on, u.full_name, u.email, b.title, DATEDIFF(CURDATE(), l.due_on) AS days_late
+             FROM loans l
+             JOIN users u ON u.id = l.user_id
+             JOIN books b ON b.id = l.book_id
+             WHERE l.returned_on IS NULL AND u.is_active = 1
+               AND l.due_on <= DATE_ADD(CURDATE(), INTERVAL 2 DAY)
+             ORDER BY l.due_on'
+        )->fetchAll();
+
+        $sent = 0;
+        $failed = 0;
+        foreach ($loans as $loan) {
+            $name = htmlText($loan['full_name']);
+            $title = htmlText($loan['title']);
+            $due = htmlText((new DateTimeImmutable($loan['due_on']))->format('F j, Y'));
+            $late = (int) $loan['days_late'];
+            if ($late > 0) {
+                $fine = number_format($late * $rules['fineRatePesos'], 2);
+                $subject = 'Overdue book: ' . $loan['title'];
+                $heading = 'Book overdue';
+                $message = "Hello {$name}, <strong>{$title}</strong> was due on <strong>{$due}</strong> and is now {$late} day(s) overdue. "
+                    . "The estimated fine is ₱{$fine}. Please return it to the library as soon as possible.";
+            } else {
+                $when = $late === 0 ? 'today' : 'in ' . abs($late) . ' day(s)';
+                $subject = 'Reminder: book due ' . $when;
+                $heading = 'Due-date reminder';
+                $message = "Hello {$name}, <strong>{$title}</strong> is due {$when} (<strong>{$due}</strong>). Please return or renew it on time.";
+            }
+            if (sendEmail($loan['email'], $loan['full_name'], $subject, emailLayout($heading, $message))) {
+                $sent++;
+            } else {
+                $failed++;
+            }
+        }
+        respond(['ok' => true, 'sent' => $sent, 'failed' => $failed]);
     }
 
     respond(['error' => 'Unknown API action.'], 404);

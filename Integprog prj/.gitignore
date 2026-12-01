@@ -4,3 +4,4 @@
 !/.env.example
 /uploads/profile/*
 !/uploads/profile/.htaccess
+/email-config.php
