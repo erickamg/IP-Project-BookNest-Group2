@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f7f5" />
+    <title>BookNest — Administrator sign in</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="login-page">
+    <main class="login-layout">
+      <section class="login-story" aria-label="BookNest administrator access">
+        <a class="login-brand" href="adminlogin"><span class="brand-symbol">B</span> BookNest</a>
+        <div class="login-story-copy">
+          <p class="login-kicker">LIBRARY MANAGEMENT</p>
+          <h1>Welcome back, administrator.</h1>
+          <p>Sign in to manage library rules, staff accounts, and members.</p>
+        </div>
+        <div class="login-story-footer"><span>BOOKS OPEN DOORS</span><span></span></div>
+      </section>
+
+      <section class="login-main" aria-labelledby="login-heading">
+        <button class="theme-toggle login-theme-toggle" type="button" aria-label="Toggle theme">☼</button>
+        <div class="login-form-wrap">
+          <p class="eyebrow">ADMINISTRATOR ACCESS</p>
+          <h2 id="login-heading">Administrator sign in</h2>
+          <p class="login-intro" id="login-intro">Use your administrator account to continue.</p>
+
+          <form id="login-form" class="login-form" aria-labelledby="login-heading">
+            <div class="field">
+              <label for="login-email">Email address</label>
+              <input id="login-email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            </div>
+            <p class="login-error" id="login-error" role="alert" aria-live="polite" hidden></p>
+            <button class="btn primary login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+          </form>
+
+          <p class="login-switch"><a href="login.html">Return to member sign in</a></p>
+        </div>
+      </section>
+    </main>
+    <script src="script.js"></script>
+  </body>
+</html>

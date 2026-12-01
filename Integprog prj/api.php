@@ -279,8 +279,8 @@ function validateBookInput(array $input): array
     }
     if ($coverUrl !== '' && (strlen($coverUrl) > 500
         || filter_var($coverUrl, FILTER_VALIDATE_URL) === false
-        || preg_match('~^https://(?:books\.google\.com|books\.googleusercontent\.com)/~i', $coverUrl) !== 1)) {
-        respond(['error' => 'Choose a valid Google Books cover image.'], 422);
+        || preg_match('~^https://(?:books\.google\.com|books\.googleusercontent\.com|covers\.openlibrary\.org)/~i', $coverUrl) !== 1)) {
+        respond(['error' => 'Choose a valid Google Books or Open Library cover image.'], 422);
     }
     if ($year === false || $year < 1000 || $year > (int) date('Y') + 1
         || $copies === false || $copies < 0 || $copies > 1000) {
@@ -329,7 +329,7 @@ try {
         respond(['ok' => true, 'role' => 'borrower'], 201);
     }
 
-    if ($action === 'login' && $method === 'POST') {
+    if (in_array($action, ['login', 'admin-login', 'librarian-login'], true) && $method === 'POST') {
         $input = payload();
         $email = strtolower(trim((string) ($input['email'] ?? '')));
         $password = (string) ($input['password'] ?? '');
@@ -344,6 +344,12 @@ try {
         }
         if (!(int) $user['is_active']) {
             respond(['error' => 'This account is inactive. Contact a library administrator.'], 403);
+        }
+        if ($action === 'admin-login' && $user['role'] !== 'administrator') {
+            respond(['error' => 'This account does not have administrator access.'], 403);
+        }
+        if ($action === 'librarian-login' && $user['role'] !== 'librarian') {
+            respond(['error' => 'This account does not have librarian access.'], 403);
         }
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['id'];
