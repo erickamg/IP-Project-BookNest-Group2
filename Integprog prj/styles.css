@@ -457,6 +457,55 @@ button:disabled {
     );
 }
 
+.book-tile img.cover {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px;
+  color: var(--text);
+  background: linear-gradient(145deg, var(--blue-soft), var(--surface-strong));
+}
+
+.cover-placeholder-mark {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+}
+
+.cover-placeholder-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cover-placeholder-mini {
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
+}
+
+.cover-placeholder-mini .cover-placeholder-mark {
+  font-size: 0.8rem;
+}
+
+.cover-placeholder-mini .cover-placeholder-title {
+  display: none;
+}
+
 .minicover img {
   width: 100%;
   height: 100%;
@@ -747,6 +796,13 @@ button.pill {
   display: grid;
 }
 
+.borrowed-list .role-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 0.8fr);
+  gap: 12px;
+  align-items: center;
+}
+
 .borrow-row {
   display: grid;
   grid-template-columns: 1.6fr 1fr 0.9fr 0.9fr 0.8fr;
@@ -764,6 +820,20 @@ button.pill {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.borrowed-list .role-row .book-info {
+  min-width: 0;
+}
+
+.borrowed-list .role-row .book-info > div:last-child {
+  min-width: 0;
+}
+
+.borrowed-list .role-row .book-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .minicover {
@@ -1203,6 +1273,15 @@ button.pill {
   .role-row {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .borrowed-list .role-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .borrowed-list .role-row .book-info {
+    width: 100%;
   }
 
   .role-actions,
