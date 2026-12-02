@@ -97,6 +97,7 @@ Books without an available cover image display a placeholder using the book's in
 
 - **404 page:** Confirm Apache is running and that the app files are directly inside `htdocs\booknest`. The staff routes use `.htaccess`; make sure Apache allows overrides and has `mod_rewrite` enabled.
 - **Database connection error:** Confirm MySQL is running and the SQL import completed in the same XAMPP installation used by Apache. The default connection is `127.0.0.1`, database `booknest`, user `root`, blank password. Set `BOOKNEST_DB_HOST`, `BOOKNEST_DB_PORT`, `BOOKNEST_DB_NAME`, `BOOKNEST_DB_USER`, or `BOOKNEST_DB_PASSWORD` to override it.
+- **DCISM database configuration:** Create a `.env` file beside `api.php` with the `BOOKNEST_DB_*` settings. The API loads it when the server has not already set those variables, and `.htaccess` blocks direct web access to the file. Keep `.env` out of source control and never share its password.
 - **Google Books quota error:** Check that `google-books-config.js` exists beside the served app's `browse.html`, contains a key, and that the key's Google Cloud project has the Books API enabled and available quota.
 - **Email reminder setup or delivery error:** Confirm `email-config.php` contains a Brevo API key and verified sender address, or that the email environment variables are set. Check the PHP error log for provider failures.
 - **Covers do not load:** Sample covers come from Open Library and require an internet connection. If a cover is missing or unavailable, BookNest displays a title-based placeholder instead.

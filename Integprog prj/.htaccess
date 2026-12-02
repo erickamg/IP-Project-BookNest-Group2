@@ -1,3 +1,7 @@
+<Files ".env">
+    Require all denied
+</Files>
+
 RewriteEngine On
 RewriteRule ^adminlogin$ admin-login.html [L]
 RewriteRule ^librarianlogin$ librarian-login.html [L]

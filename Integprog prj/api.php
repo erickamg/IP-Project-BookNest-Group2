@@ -17,6 +17,30 @@ function respond(array $body, int $status = 200): void
     exit;
 }
 
+function loadEnvironmentFile(): void
+{
+    $path = __DIR__ . '/.env';
+    if (!is_file($path)) {
+        return;
+    }
+
+    $values = parse_ini_file($path, false, INI_SCANNER_RAW);
+    if ($values === false) {
+        throw new RuntimeException('Unable to parse the BookNest environment file.');
+    }
+
+    foreach ($values as $name => $value) {
+        if (!preg_match('/^BOOKNEST_[A-Z0-9_]+$/', (string) $name) || !is_string($value)) {
+            throw new RuntimeException('Invalid entry in the BookNest environment file.');
+        }
+        if (getenv((string) $name) === false) {
+            putenv($name . '=' . $value);
+            $_ENV[$name] = $value;
+            $_SERVER[$name] = $value;
+        }
+    }
+}
+
 function database(): PDO
 {
     static $pdo = null;
@@ -482,6 +506,7 @@ function notifyLoanIssued(int $userId, int $bookId, string $dueOn): bool
 }
 
 try {
+    loadEnvironmentFile();
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
 
