@@ -87,7 +87,11 @@ Use the Apache URL, not a `file://` URL:
 
 The demo administrator is `admin@test.test` / `admin123`. This public demo password is for local testing only; change it before hosting the app for real users. Create librarian accounts from the administrator's **Create staff account** page. Public sign-up creates borrower accounts only. Administrators can also use the librarian tools from the administrator sidebar.
 
-On the borrower dashboard, search filters books already in the local catalog. On **Browse Books**, search also queries Google Books. Press **Enter** or click **Search** to submit a search. Google Books results are added to the BookNest catalog with one copy each; existing catalog records are reused when their ISBN matches. Borrowers can request those titles, and a librarian must approve each request before checkout.
+On the borrower dashboard, search filters the local catalog and shows up to four matches; press **Enter** or click **Search** to submit it. On **Browse Books**, search checks the local catalog and Google Books using either **Enter** or the **Search** button. Google Books results are added to the BookNest catalog with one copy each; existing catalog records are reused when their ISBN matches. Borrowers can request those titles, and a librarian must approve each request before checkout.
+
+Librarians can record returned books from **Active loans and returns**. Administrators can do the same from the active-loans panel on the administrator dashboard or from the librarian tools. The app confirms the return and refreshes the active-loan list.
+
+Books without an available cover image display a placeholder using the book's initials and title. The same fallback appears if an external cover image fails to load.
 
 ## Troubleshooting
 
@@ -95,6 +99,6 @@ On the borrower dashboard, search filters books already in the local catalog. On
 - **Database connection error:** Confirm MySQL is running and the SQL import completed in the same XAMPP installation used by Apache. The default connection is `127.0.0.1`, database `booknest`, user `root`, blank password. Set `BOOKNEST_DB_HOST`, `BOOKNEST_DB_PORT`, `BOOKNEST_DB_NAME`, `BOOKNEST_DB_USER`, or `BOOKNEST_DB_PASSWORD` to override it.
 - **Google Books quota error:** Check that `google-books-config.js` exists beside the served app's `browse.html`, contains a key, and that the key's Google Cloud project has the Books API enabled and available quota.
 - **Email reminder setup or delivery error:** Confirm `email-config.php` contains a Brevo API key and verified sender address, or that the email environment variables are set. Check the PHP error log for provider failures.
-- **Covers do not load:** Sample covers come from Open Library and require an internet connection.
+- **Covers do not load:** Sample covers come from Open Library and require an internet connection. If a cover is missing or unavailable, BookNest displays a title-based placeholder instead.
 
 GitHub stores the source code; it does not run the PHP app or provide its database. Each person running a local clone needs XAMPP and their own database setup. To avoid local setup for the group, deploy BookNest to a PHP host with a MySQL database and share the hosted URL.
