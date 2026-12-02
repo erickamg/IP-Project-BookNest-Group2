@@ -265,8 +265,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
   logoutDestination = data.role === 'administrator'
-    ? 'adminlogin'
-    : data.role === 'librarian' ? 'librarianlogin' : 'login.html';
+    ? 'admin-login.html'
+    : data.role === 'librarian' ? 'librarian-login.html' : 'login.html';
   if (!googleBooksApiKey && typeof data.googleBooksApiKey === 'string') {
     googleBooksApiKey = data.googleBooksApiKey.trim();
   }
@@ -385,10 +385,36 @@ document.addEventListener('DOMContentLoaded', async () => {
     const coverUrl = safeGoogleBooksUrl(book.coverUrl);
     return `
       <div class="book-info">
-        <div class="minicover" aria-hidden="true">${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}</div>
-        <div><div class="book-title">${escapeHtml(book.title)}</div><div class="book-author">${escapeHtml(book.author)}</div></div>
+        ${coverMarkup(book.title, coverUrl, 'minicover')}
+        <div><div class="book-title" title="${escapeHtml(book.title)}">${escapeHtml(book.title)}</div><div class="book-author">${escapeHtml(book.author)}</div></div>
       </div>`;
   };
+
+  const coverPlaceholderMarkup = (title, size) => {
+    const label = String(title || 'Untitled').trim() || 'Untitled';
+    const initials = label.split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join('').toUpperCase() || 'B';
+    const miniClass = size === 'minicover' ? ' cover-placeholder-mini' : '';
+    return `
+      <div class="${size} cover-placeholder${miniClass}" role="img" aria-label="Cover unavailable for ${escapeHtml(label)}">
+        <span class="cover-placeholder-mark" aria-hidden="true">${escapeHtml(initials)}</span>
+        <span class="cover-placeholder-title">${escapeHtml(label)}</span>
+      </div>`;
+  };
+
+  function coverMarkup(title, coverUrl, size) {
+    if (!coverUrl) return coverPlaceholderMarkup(title, size);
+    const imageClass = size === 'catalog-cover' ? ' google-book-cover' : '';
+    return `<img class="${size}${imageClass}" data-cover-fallback data-cover-title="${escapeHtml(title)}" data-cover-size="${size}" src="${escapeHtml(coverUrl)}" alt="Cover of ${escapeHtml(title)}" loading="lazy">`;
+  }
+
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.hasAttribute('data-cover-fallback')) return;
+    const template = document.createElement('template');
+    template.innerHTML = coverPlaceholderMarkup(image.dataset.coverTitle, image.dataset.coverSize);
+    const placeholder = template.content.firstElementChild;
+    if (placeholder) image.replaceWith(placeholder);
+  }, true);
 
   const renderCatalog = (grid, books) => {
     if (!grid) return;
@@ -404,11 +430,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const activeRequest = data.reservations.find((reservation) => reservation.book_code === book.id);
       const disabled = alreadyBorrowed || Boolean(activeRequest);
       const buttonText = alreadyBorrowed ? 'On loan' : activeRequest ? `Request ${activeRequest.status}` : 'Request book';
-      const coverUrl = safeGoogleBooksUrl(book.coverUrl);
       card.innerHTML = `
-        ${coverUrl
-          ? `<img class="catalog-cover google-book-cover" src="${escapeHtml(coverUrl)}" alt="Cover of ${escapeHtml(book.title)}" loading="lazy">`
-          : '<div class="catalog-cover" aria-hidden="true"></div>'}
+        ${coverMarkup(book.title, safeGoogleBooksUrl(book.coverUrl), 'catalog-cover')}
         <h3>${escapeHtml(book.title)}</h3>
         <div class="author">${escapeHtml(book.author)}</div>
         <div class="meta-row"><span>Subject</span><span class="label">${escapeHtml(book.subject || book.category)}</span></div>
@@ -497,9 +520,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const card = document.createElement('article');
       card.className = 'catalog-card google-book-card';
       card.innerHTML = `
-        ${coverUrl
-          ? `<img class="catalog-cover google-book-cover" src="${escapeHtml(coverUrl)}" alt="Cover of ${escapeHtml(title)}" loading="lazy">`
-          : '<div class="catalog-cover" aria-hidden="true"></div>'}
+        ${coverMarkup(title, coverUrl, 'catalog-cover')}
         <h3>${escapeHtml(title)}</h3>
         <div class="author">${escapeHtml(authors)}</div>
         <div class="meta-row"><span>Category</span><span class="label">${escapeHtml(category)}</span></div>
@@ -582,6 +603,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   };
 
+  const renderActiveLoans = (loans, list) => {
+    if (!list) return;
+    list.replaceChildren();
+    loans.forEach((loan) => {
+      const row = document.createElement('div');
+      row.className = 'role-row';
+      const lateDays = Number(loan.late_days);
+      row.innerHTML = `
+        <div class="role-row-main">
+          <div class="role-row-title">${escapeHtml(loan.title)}</div>
+          <div class="role-row-meta">${escapeHtml(loan.full_name)} · ${escapeHtml(loan.email)}</div>
+        </div>
+        <div class="role-row-meta">Due ${prettyDate(loan.due_on)}${lateDays ? ` · ${lateDays} days overdue · Fine estimate ${money(lateDays * data.rules.fineRatePesos)}` : ''}</div>
+        <div class="role-actions"><button class="btn primary" type="button" data-return-loan="${loan.id}">Return book</button></div>`;
+      list.append(row);
+    });
+    if (!loans.length) list.innerHTML = '<div class="role-empty">There are no active loans.</div>';
+  };
+
+  const returnLoan = async (loanId, status, refreshLoans) => {
+    if (!window.confirm('Mark this book as returned?')) return;
+    try {
+      await request('return', {
+        method: 'POST',
+        body: JSON.stringify({ loanId }),
+      });
+      await refreshLoans();
+      setNotice(status, 'Book marked as returned.');
+    } catch (error) {
+      setNotice(status, error.message, true);
+    }
+  };
+
   if (pageName === 'index.html' || pageName === '') {
     const heading = document.querySelector('.dashboard-wrap h1');
     if (heading) heading.textContent = `Welcome back, ${data.profile.name.split(' ')[0]}`;
@@ -609,7 +663,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!book) return;
         const tile = document.createElement('div');
         tile.className = 'book-tile';
-        tile.innerHTML = `<div class="cover" aria-hidden="true"></div><div class="meta"><span class="tag">Due in ${Math.max(0, daysUntil(record.dueOn))} days</span><div class="borrowed-title">${escapeHtml(book.title)}</div><div>${escapeHtml(book.author)}</div></div>`;
+        tile.innerHTML = `${coverMarkup(book.title, safeGoogleBooksUrl(book.coverUrl), 'cover')}<div class="meta"><span class="tag">Due in ${Math.max(0, daysUntil(record.dueOn))} days</span><div class="borrowed-title">${escapeHtml(book.title)}</div><div>${escapeHtml(book.author)}</div></div>`;
         strip.append(tile);
       });
       if (!data.borrowed.length) {
@@ -808,7 +862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setStats(staffData.overview);
       renderLibrarianCatalog(staffData.books);
       renderLibrarianReservations(staffData.reservations);
-      renderLibrarianLoans(staffData.loans);
+      renderActiveLoans(staffData.loans, document.querySelector('#librarian-loans'));
       renderMembers(staffData.members);
       return staffData;
     };
@@ -854,26 +908,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         list.append(row);
       });
       if (!reservations.length) list.innerHTML = '<div class="role-empty">No pending or approved reservation requests.</div>';
-    };
-
-    const renderLibrarianLoans = (loans) => {
-      const list = document.querySelector('#librarian-loans');
-      if (!list) return;
-      list.replaceChildren();
-      loans.forEach((loan) => {
-        const row = document.createElement('div');
-        row.className = 'role-row';
-        const lateDays = Number(loan.late_days);
-        row.innerHTML = `
-          <div class="role-row-main">
-            <div class="role-row-title">${escapeHtml(loan.title)}</div>
-            <div class="role-row-meta">${escapeHtml(loan.full_name)} · ${escapeHtml(loan.email)}</div>
-          </div>
-          <div class="role-row-meta">Due ${prettyDate(loan.due_on)}${lateDays ? ` · ${lateDays} days overdue · Fine estimate ${money(lateDays * data.rules.fineRatePesos)}` : ''}</div>
-          <div class="role-actions"><button class="btn primary" type="button" data-return-loan="${loan.id}">Check in</button></div>`;
-        list.append(row);
-      });
-      if (!loans.length) list.innerHTML = '<div class="role-empty">There are no active loans.</div>';
     };
 
     const renderMembers = (members) => {
@@ -1036,6 +1070,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const sendRemindersButton = document.querySelector('#send-reminders');
     const reminderStatus = document.querySelector('#reminder-status');
+    const returnStatus = document.querySelector('#return-status');
     sendRemindersButton?.addEventListener('click', async () => {
       sendRemindersButton.disabled = true;
       const originalLabel = sendRemindersButton.textContent;
@@ -1131,16 +1166,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
       const returnButton = target.closest('[data-return-loan]');
-      if (returnButton && window.confirm('Check in this book?')) {
-        try {
-          await request('return', {
-            method: 'POST',
-            body: JSON.stringify({ loanId: Number(returnButton.dataset.returnLoan) }),
-          });
-          staffData = await loadLibrarianData();
-        } catch (error) {
-          showPageError(error.message);
-        }
+      if (returnButton) {
+        await returnLoan(
+          Number(returnButton.dataset.returnLoan),
+          returnStatus,
+          async () => {
+            staffData = await loadLibrarianData();
+          }
+        );
       }
     });
   }
@@ -1198,6 +1231,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (error) {
       showPageError(error.message);
       return;
+    }
+
+    if (pageName === 'administrator.html') {
+      const loansList = document.querySelector('#administrator-loans');
+      const returnStatus = document.querySelector('#admin-return-status');
+      const loadAdminLoans = async () => {
+        const staffData = await request('librarian-data');
+        renderActiveLoans(staffData.loans, loansList);
+      };
+      try {
+        await loadAdminLoans();
+      } catch (error) {
+        showPageError(error.message);
+        return;
+      }
+      loansList?.addEventListener('click', async (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const returnButton = target.closest('[data-return-loan]');
+        if (!returnButton) return;
+        await returnLoan(
+          Number(returnButton.dataset.returnLoan),
+          returnStatus,
+          async () => {
+            await loadAdminData();
+            await loadAdminLoans();
+          }
+        );
+      });
     }
 
     document.querySelector('#rules-form')?.addEventListener('submit', async (event) => {
@@ -1400,6 +1462,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         setNotice(googleStatus, 'Click Search Google Books to search external listings.');
       }
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      bar.requestSubmit();
     });
     bar.addEventListener('submit', (event) => {
       event.preventDefault();
